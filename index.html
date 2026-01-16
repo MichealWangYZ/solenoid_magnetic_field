@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Solenoid Magnetic Field Visualization</title>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            }
+        };
+    </script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .content {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 0;
+        }
+
+        .controls {
+            background: #f8f9fa;
+            padding: 30px;
+            border-right: 2px solid #e9ecef;
+        }
+
+        .control-group {
+            margin-bottom: 25px;
+        }
+
+        .control-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #495057;
+            font-size: 0.95em;
+        }
+
+        .control-group input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+
+        .control-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .control-group .unit {
+            color: #6c757d;
+            font-size: 0.85em;
+            margin-top: 5px;
+        }
+
+        .formula-box {
+            background: #fff;
+            border: 2px solid #667eea;
+            border-radius: 8px;
+            padding: 20px;
+            margin-top: 20px;
+            font-size: 1em;
+            color: #495057;
+            line-height: 1.8;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.1);
+        }
+        
+        .formula-box .math {
+            font-size: 1.1em;
+            padding: 10px 0;
+            display: block;
+        }
+
+        .visualization {
+            padding: 30px;
+            background: white;
+        }
+
+        .canvas-container {
+            position: relative;
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            max-width: 100%;
+            border-radius: 8px;
+            cursor: crosshair;
+        }
+        
+        .cursor-info {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            pointer-events: none;
+            display: none;
+            z-index: 10;
+            font-family: 'Courier New', monospace;
+        }
+        
+        .cursor-info.visible {
+            display: block;
+        }
+
+        .info-panel {
+            background: #e7f3ff;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+        }
+
+        .info-panel h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+
+        .info-panel p {
+            color: #495057;
+            line-height: 1.6;
+            font-size: 0.95em;
+        }
+
+        .info-panel .value {
+            font-weight: 600;
+            color: #667eea;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        @media (max-width: 968px) {
+            .content {
+                grid-template-columns: 1fr;
+            }
+
+            .controls {
+                border-right: none;
+                border-bottom: 2px solid #e9ecef;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🧲 Solenoid Magnetic Field Visualization</h1>
+            <p>Interactive visualization of B_z field along the axis</p>
+        </div>
+        
+        <div class="content">
+            <div class="controls">
+                <div class="control-group">
+                    <label for="length">Length (L)</label>
+                    <input type="number" id="length" value="10" min="0.1" step="0.1">
+                    <div class="unit">cm</div>
+                </div>
+                
+                <div class="control-group">
+                    <label for="radius">Radius (r)</label>
+                    <input type="number" id="radius" value="2" min="0.1" step="0.1">
+                    <div class="unit">cm</div>
+                </div>
+                
+                <div class="control-group">
+                    <label for="current">Current (I₀)</label>
+                    <input type="number" id="current" value="1" min="0.001" step="0.1">
+                    <div class="unit">A (Amperes)</div>
+                </div>
+                
+                <div class="control-group">
+                    <label for="coils">Number of Coils (N)</label>
+                    <input type="number" id="coils" value="100" min="1" step="1">
+                    <div class="unit">turns</div>
+                </div>
+                
+                <button onclick="updateVisualization()">Update Visualization</button>
+                
+                <div class="formula-box">
+                    <strong>Formula:</strong><br>
+                    <div class="math">
+                        $$B_z = \frac{\mu_0 N I_0}{2L} \left[\frac{z + L}{\sqrt{r^2 + (L + z)^2}} - \frac{z - L}{\sqrt{r^2 + (z - L)^2}}\right]$$
+                    </div>
+                </div>
+            </div>
+            
+            <div class="visualization">
+                <div class="canvas-container">
+                    <canvas id="fieldCanvas"></canvas>
+                    <div id="cursorInfo" class="cursor-info"></div>
+                </div>
+                
+                <div class="info-panel">
+                    <h3>📊 Visualization Info</h3>
+                    <p>
+                        Move your cursor over the plot to see values at any point. The plot shows absolute values:
+                        z-axis in centimeters (cm), B_z in millitesla (mT). The y-axis range is set to 1.2× the maximum field value.
+                    </p>
+                    <p>
+                        <strong>Physical dimensions:</strong> 
+                        L = <span class="value" id="physLength">10</span> cm, 
+                        r = <span class="value" id="physRadius">2</span> cm
+                    </p>
+                    <p>
+                        <strong>Maximum B_z (at center):</strong> 
+                        <span class="value" id="maxField">0</span> mT
+                    </p>
+                    <p id="cursorValues" style="margin-top: 10px; font-weight: 600; color: #667eea;">
+                        <strong>Cursor position:</strong> <span id="cursorZ">-</span> cm, 
+                        B_z = <span id="cursorBz">-</span> mT
+                    </p>
+                    <p>
+                        <strong>Note:</strong> μ₀ = 4π × 10⁻⁷ T·m/A (permeability of free space)
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('fieldCanvas');
+        const ctx = canvas.getContext('2d');
+        const cursorInfo = document.getElementById('cursorInfo');
+        
+        // Constants
+        const MU_0 = 4 * Math.PI * 1e-7; // T·m/A
+        const CM_TO_M = 0.01; // Convert cm to meters
+        
+        // Global variables for cursor tracking
+        let points = [];
+        let plotParams = {
+            padding: 60,
+            plotWidth: 0,
+            plotHeight: 0,
+            xAxisY: 0,
+            yAxisX: 0,
+            zMin: 0,
+            zMax: 0,
+            bMin: 0,
+            bMax: 0,
+            L: 10,
+            r: 2,
+            I0: 1,
+            maxBz: 0
+        };
+        let cursorPoint = null; // Store current cursor point for redrawing
+        let animationFrameId = null; // For throttling redraws
+        
+        // Set canvas size
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            canvas.width = container.clientWidth - 40;
+            canvas.height = 400;
+            updateVisualization();
+        }
+        
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+        
+        // Format number with 3 significant digits in scientific notation (for canvas)
+        function formatScientific(value) {
+            if (value === 0) return '0.00';
+            const absValue = Math.abs(value);
+            const exponent = Math.floor(Math.log10(absValue));
+            const mantissa = value / Math.pow(10, exponent);
+            const roundedMantissa = Math.round(mantissa * 100) / 100; // Round to 2 decimal places for 3 sig figs
+            
+            // Convert exponent to superscript
+            const superscripts = {'0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻', '+': '⁺'};
+            const expStr = exponent.toString();
+            let expSuperscript = '';
+            for (let i = 0; i < expStr.length; i++) {
+                expSuperscript += superscripts[expStr[i]] || expStr[i];
+            }
+            
+            return roundedMantissa.toFixed(2) + '×10' + expSuperscript;
+        }
+        
+        // Format number with 3 significant digits in scientific notation (for HTML display)
+        function formatScientificDisplay(value) {
+            if (value === 0) return '0.00';
+            const absValue = Math.abs(value);
+            const exponent = Math.floor(Math.log10(absValue));
+            const mantissa = value / Math.pow(10, exponent);
+            const roundedMantissa = Math.round(mantissa * 100) / 100; // Round to 2 decimal places for 3 sig figs
+            const expStr = exponent.toString();
+            return roundedMantissa.toFixed(2) + '×10<sup>' + expStr + '</sup>';
+        }
+        
+        function calculateBz(z, L, r, I0, N) {
+            // Convert dimensions from cm to meters
+            const L_m = L * CM_TO_M;
+            const r_m = r * CM_TO_M;
+            const z_m = z * CM_TO_M;
+            
+            // Calculate B_z using the formula with N (number of coils)
+            const term1 = (z_m + L_m) / Math.sqrt(r_m * r_m + (L_m + z_m) * (L_m + z_m));
+            const term2 = (z_m - L_m) / Math.sqrt(r_m * r_m + (z_m - L_m) * (z_m - L_m));
+            
+            const Bz = (MU_0 * N * I0 / (2 * L_m)) * (term1 - term2);
+            
+            return Bz; // Returns in Tesla
+        }
+        
+        // Convert canvas coordinates to physical values
+        function canvasToPhysical(x, y) {
+            const z = plotParams.zMin + (x - plotParams.padding) / plotParams.plotWidth * (plotParams.zMax - plotParams.zMin);
+            const bz = plotParams.bMax - (y - plotParams.padding) / plotParams.plotHeight * (plotParams.bMax - plotParams.bMin);
+            return { z, bz };
+        }
+        
+        // Convert physical values to canvas coordinates
+        function physicalToCanvas(z, bz) {
+            const x = plotParams.padding + (z - plotParams.zMin) / (plotParams.zMax - plotParams.zMin) * plotParams.plotWidth;
+            const y = plotParams.padding + (plotParams.bMax - bz) / (plotParams.bMax - plotParams.bMin) * plotParams.plotHeight;
+            return { x, y };
+        }
+        
+        // Find closest point on curve
+        function findClosestPoint(z) {
+            if (points.length === 0) return null;
+            let closest = points[0];
+            let minDist = Math.abs(points[0].z - z);
+            for (let i = 1; i < points.length; i++) {
+                const dist = Math.abs(points[i].z - z);
+                if (dist < minDist) {
+                    minDist = dist;
+                    closest = points[i];
+                }
+            }
+            return closest;
+        }
+        
+        // Mouse move handler (throttled with requestAnimationFrame)
+        function handleMouseMove(e) {
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+            }
+            
+            animationFrameId = requestAnimationFrame(() => {
+                const rect = canvas.getBoundingClientRect();
+                const canvasX = e.clientX - rect.left;
+                const canvasY = e.clientY - rect.top;
+                
+                // Check if mouse is within plot area
+                if (canvasX < plotParams.padding || canvasX > canvas.width - plotParams.padding ||
+                    canvasY < plotParams.padding || canvasY > canvas.height - plotParams.padding) {
+                    cursorInfo.classList.remove('visible');
+                    document.getElementById('cursorZ').textContent = '-';
+                    document.getElementById('cursorBz').innerHTML = '-';
+                    if (cursorPoint !== null) {
+                        cursorPoint = null;
+                        updateVisualization(); // Redraw without marker
+                    }
+                    return;
+                }
+                
+                // Convert canvas coordinates to physical coordinates
+                const { z } = canvasToPhysical(canvasX, canvasY);
+                
+                // Find closest point on curve
+                const closest = findClosestPoint(z);
+                if (closest && points.length > 0) {
+                    const bzActual = closest.Bz * 1000; // Convert to mT
+                    
+                    // Update cursor info tooltip
+                    const tooltipX = e.clientX + 15;
+                    const tooltipY = e.clientY - 15;
+                    cursorInfo.style.left = tooltipX + 'px';
+                    cursorInfo.style.top = tooltipY + 'px';
+                    cursorInfo.innerHTML = `z = ${closest.z.toFixed(2)} cm<br>B_z = ${formatScientific(bzActual)} mT`;
+                    cursorInfo.classList.add('visible');
+                    
+                    // Update info panel
+                    document.getElementById('cursorZ').textContent = closest.z.toFixed(2);
+                    document.getElementById('cursorBz').innerHTML = formatScientificDisplay(bzActual);
+                    
+                    // Only redraw if cursor point changed
+                    if (!cursorPoint || Math.abs(cursorPoint.z - closest.z) > 0.1) {
+                        cursorPoint = closest;
+                        updateVisualization(); // Redraw with marker
+                    }
+                }
+                animationFrameId = null;
+            });
+        }
+        
+        function handleMouseLeave() {
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+                animationFrameId = null;
+            }
+            cursorInfo.classList.remove('visible');
+            document.getElementById('cursorZ').textContent = '-';
+            document.getElementById('cursorBz').innerHTML = '-';
+            if (cursorPoint !== null) {
+                cursorPoint = null;
+                updateVisualization(); // Redraw without marker
+            }
+        }
+        
+        canvas.addEventListener('mousemove', handleMouseMove);
+        canvas.addEventListener('mouseleave', handleMouseLeave);
+        
+        function updateVisualization() {
+            const L = parseFloat(document.getElementById('length').value);
+            const r = parseFloat(document.getElementById('radius').value);
+            const I0 = parseFloat(document.getElementById('current').value);
+            const N = parseFloat(document.getElementById('coils').value);
+            
+            // Store in plotParams
+            plotParams.L = L;
+            plotParams.r = r;
+            plotParams.I0 = I0;
+            plotParams.N = N;
+            
+            // Update physical dimensions display
+            document.getElementById('physLength').textContent = L.toFixed(2);
+            document.getElementById('physRadius').textContent = r.toFixed(2);
+            
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Set up drawing parameters
+            const padding = 60;
+            const plotWidth = canvas.width - 2 * padding;
+            const plotHeight = canvas.height - 2 * padding;
+            
+            plotParams.padding = padding;
+            plotParams.plotWidth = plotWidth;
+            plotParams.plotHeight = plotHeight;
+            
+            // Calculate field values
+            const zRange = 3 * L; // Show 3L on each side
+            const zStep = zRange / 1000; // More points for smoother curve
+            points = []; // Store globally for cursor tracking
+            let maxBz = 0;
+            let minBz = 0;
+            
+            for (let z = -zRange; z <= zRange; z += zStep) {
+                const Bz = calculateBz(z, L, r, I0, N);
+                points.push({ z, Bz });
+                if (Bz > maxBz) maxBz = Bz;
+                if (Bz < minBz) minBz = Bz;
+            }
+            
+            // Set y-axis range: use 1.2 * maxBz as maximum, and handle negative values
+            const bzMax = Math.max(Math.abs(maxBz), Math.abs(minBz));
+            const yAxisMax = 1.2 * bzMax;
+            const yAxisMin = minBz < 0 ? -1.2 * bzMax : 0;
+            
+            plotParams.zMin = -zRange;
+            plotParams.zMax = zRange;
+            plotParams.bMin = yAxisMin;
+            plotParams.bMax = yAxisMax;
+            plotParams.maxBz = maxBz;
+            
+            // Update max field display with scientific notation (3 sig figs)
+            const maxBzMT = maxBz * 1000; // Convert to mT
+            document.getElementById('maxField').innerHTML = formatScientificDisplay(maxBzMT);
+            
+            // Draw axes
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 2;
+            
+            // X-axis (z-axis) - position at y = 0 if it's in range, otherwise at bottom
+            const xAxisY = yAxisMin <= 0 && yAxisMax >= 0 
+                ? padding + (yAxisMax / (yAxisMax - yAxisMin)) * plotHeight
+                : canvas.height - padding;
+            plotParams.xAxisY = xAxisY;
+            
+            ctx.beginPath();
+            ctx.moveTo(padding, xAxisY);
+            ctx.lineTo(canvas.width - padding, xAxisY);
+            ctx.stroke();
+            
+            // Y-axis (B_z) - position at z = 0
+            const yAxisX = padding + (-plotParams.zMin / (plotParams.zMax - plotParams.zMin)) * plotWidth;
+            plotParams.yAxisX = yAxisX;
+            
+            ctx.beginPath();
+            ctx.moveTo(yAxisX, padding);
+            ctx.lineTo(yAxisX, canvas.height - padding);
+            ctx.stroke();
+            
+            // Draw axis labels
+            ctx.fillStyle = '#333';
+            ctx.font = 'bold 14px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('z (cm)', canvas.width / 2, canvas.height - 15);
+            
+            ctx.save();
+            ctx.translate(30, canvas.height / 2);
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillText('B_z (mT)', 0, 0);
+            ctx.restore();
+            
+            // Draw tick marks and labels for z-axis (absolute values in cm)
+            ctx.font = '12px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#333';
+            
+            // Generate nice tick marks based on z range
+            const zRangeSize = plotParams.zMax - plotParams.zMin;
+            const tickSpacing = zRangeSize <= 20 ? 2 : zRangeSize <= 60 ? 10 : 20;
+            const zTicks = [];
+            for (let z = Math.ceil(plotParams.zMin / tickSpacing) * tickSpacing; z <= plotParams.zMax; z += tickSpacing) {
+                if (Math.abs(z) < 0.1) z = 0; // Snap to zero
+                zTicks.push(z);
+            }
+            
+            zTicks.forEach(z => {
+                const { x } = physicalToCanvas(z, 0);
+                ctx.beginPath();
+                ctx.moveTo(x, xAxisY - 5);
+                ctx.lineTo(x, xAxisY + 5);
+                ctx.stroke();
+                ctx.fillText(z.toFixed(0), x, xAxisY + 20);
+            });
+            
+            // Draw tick marks and labels for B_z axis (absolute values in mT)
+            ctx.textAlign = 'right';
+            ctx.font = '12px Arial';
+            
+            // Generate nice tick marks based on B_z range
+            const bRange = yAxisMax - yAxisMin;
+            const bMaxMT = yAxisMax * 1000; // Convert to mT
+            const bMinMT = yAxisMin * 1000;
+            
+            // Choose appropriate tick spacing
+            let tickSpacingMT;
+            if (bMaxMT < 0.1) {
+                tickSpacingMT = 0.01;
+            } else if (bMaxMT < 1) {
+                tickSpacingMT = 0.1;
+            } else if (bMaxMT < 10) {
+                tickSpacingMT = 1;
+            } else {
+                tickSpacingMT = Math.pow(10, Math.floor(Math.log10(bMaxMT)));
+            }
+            
+            const bTicks = [];
+            for (let b = Math.ceil(bMinMT / tickSpacingMT) * tickSpacingMT; b <= bMaxMT; b += tickSpacingMT) {
+                if (Math.abs(b) < 0.001) b = 0; // Snap to zero
+                bTicks.push(b);
+            }
+            
+            // Draw tick marks and labels
+            bTicks.forEach(bMT => {
+                const b = bMT / 1000; // Convert back to Tesla
+                const { y } = physicalToCanvas(0, b);
+                ctx.beginPath();
+                ctx.moveTo(yAxisX - 5, y);
+                ctx.lineTo(yAxisX + 5, y);
+                ctx.stroke();
+                
+                // Only show labels for major ticks to avoid overlap, but skip zero
+                const isMajorTick = Math.abs(bMT) > 0.001 && 
+                                   Math.abs(bMT % (tickSpacingMT * (bTicks.length > 10 ? 2 : 1))) < 0.0001;
+                if (isMajorTick) {
+                    // Use scientific notation with 3 significant digits
+                    const label = formatScientific(bMT);
+                    ctx.fillText(label, yAxisX - 10, y + 4);
+                }
+            });
+            
+            // Draw field curve (absolute values)
+            ctx.strokeStyle = '#e74c3c';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            
+            let firstPoint = true;
+            points.forEach(point => {
+                const { x, y } = physicalToCanvas(point.z, point.Bz);
+                
+                if (firstPoint) {
+                    ctx.moveTo(x, y);
+                    firstPoint = false;
+                } else {
+                    ctx.lineTo(x, y);
+                }
+            });
+            
+            ctx.stroke();
+            
+            // Draw center line indicator (z = 0)
+            ctx.strokeStyle = '#95a5a6';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(yAxisX, padding);
+            ctx.lineTo(yAxisX, canvas.height - padding);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            
+            // Add legend (moved to the right to avoid overlap)
+            ctx.fillStyle = '#333';
+            ctx.font = '12px Arial';
+            ctx.textAlign = 'left';
+            const legendX = canvas.width - padding - 30;
+            ctx.fillText('B_z field', legendX, padding + 20);
+            ctx.strokeStyle = '#e74c3c';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(legendX - 20, padding + 15);
+            ctx.lineTo(legendX - 5, padding + 15);
+            ctx.stroke();
+            
+            // Draw cursor marker if active
+            if (cursorPoint) {
+                const { x, y } = physicalToCanvas(cursorPoint.z, cursorPoint.Bz);
+                ctx.fillStyle = '#e74c3c';
+                ctx.beginPath();
+                ctx.arc(x, y, 5, 0, 2 * Math.PI);
+                ctx.fill();
+                ctx.strokeStyle = 'white';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+        }
+        
+        // Add event listeners for real-time updates
+        document.getElementById('length').addEventListener('input', updateVisualization);
+        document.getElementById('radius').addEventListener('input', updateVisualization);
+        document.getElementById('current').addEventListener('input', updateVisualization);
+        document.getElementById('coils').addEventListener('input', updateVisualization);
+        
+        // Initial visualization
+        updateVisualization();
+    </script>
+</body>
+</html>
